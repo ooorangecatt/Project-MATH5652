@@ -28,7 +28,7 @@ def random_walk_mh(log_target, start, n_iter, proposal_sd):
         current = samples[i - 1]
         proposal = current + np.random.normal(0, proposal_sd, size=len(start))
         log_ratio = log_target(proposal) - log_target(current)
-        # MH accept defi
+        # MH acceptance step
         if np.log(np.random.rand()) < log_ratio:
             samples[i] = proposal
             accept += 1
