@@ -1,0 +1,347 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{caption}
+\captionsetup{font=small}
+\setlength{\textfloatsep}{8pt}
+\setlength{\floatsep}{6pt}
+\setlength{\intextsep}{6pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{2pt}
+\usepackage{hyperref}
+\usepackage[round]{natbib}
+
+\bibliographystyle{apalike}
+
+\title{A Simulation-Based Study of Markov Chain Monte Carlo Convergence and Sampling Efficiency}
+\author{Wentao Ding}
+\date{MATH 5652 Final Project \\ May 3, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Markov Chain Monte Carlo (MCMC) methods are widely used when directly sampling from a target probability distribution is difficult. In this project, Random-Walk Metropolis-Hastings and Gibbs sampling are implemented and compared under two target distributions: a correlated bivariate normal distribution and a bimodal distribution. The results show that Gibbs sampling performs better than Random-Walk Metropolis-Hastings for the correlated Gaussian target because the conditional distributions are available. For the bimodal target, larger proposal standard deviations improve global exploration and reduce Monte Carlo error, but they also reduce the accept rate. This suggests that MCMC performance should be evaluated through several diagnostics together.
+\end{abstract}
+
+\section{Introduction}
+
+Markov Chain Monte Carlo, or MCMC, provides a way to sample from complicated probability distributions by constructing a Markov chain whose stationary distribution is the target distribution. After the chain runs for enough iterations, the simulated samples can be used to estimate expectations, probabilities, quantiles, and other quantities of interest \citep{hastings1970, jones2022}.
+
+This project studies MCMC from a simulation perspective. Instead of focusing mainly on theoretical proofs, I use controlled examples to visualize and compare the behavior of MCMC algorithms. The first experiment uses a correlated bivariate normal distribution. This example is useful because the true distribution is simple, but the strong correlation may still slow down the random-walk sampler. The second experiment uses a mixture of two bivariate normal distributions. This example is more difficult because the target distribution has two separated modes, and a local proposal may stay near one mode for a long time.
+
+The main research question of this project is: how do target distribution structure and algorithm choice affect MCMC convergence and sampling efficiency?
+
+To answer this question, I implement the Random-Walk Metropolis-Hastings and Gibbs sampling algorithms in Python. For the correlated Gaussian target, I compare the two algorithms directly. For the bimodal target, I focus on Random-Walk Metropolis-Hastings and compare three different level of proposal standard deviations, 1.0, 2.5, and 5.0. The simulation output is evaluated using trace plots, sample trajectory plots, autocorrelation, effective sample size, acceptance rate, and Monte Carlo estimation error. 
+
+\section{Background}
+
+\subsection{Markov Chains}
+
+A Markov chain is a stochastic process whose future state depends only on its current state, independent on the full past history. If the chain with state sequence $X_0, X_1, X_2, \ldots, X_n, \dots$, then the Markov property can be written as
+\[
+P(X_{n+1}=x_{n+1} \mid X_n=x_n, X_{n-1}=x_{n-1}, \ldots, X_0=x_0)
+=
+P(X_{n+1}=x_{n+1} \mid X_n=x_n).
+\]
+
+The goal of MCMC is to design a Markov chain whose stationary distribution is the target distribution $\pi$. If $P$ is the transition matrix, then the stationary distribution satisfies
+\[
+\pi P = \pi.
+\]
+This means that once the chain reaches the target distribution, the distribution remains unchanged after additional transitions. This is the reason why samples from a long-run Markov chain can be used to approximate the target distribution.
+
+\subsection{Random-Walk Metropolis-Hastings}
+
+The Metropolis-Hastings algorithm is one of the classical MCMC methods. It was developed as a generalization of the Metropolis algorithm and only requires ratios of the target density, so the normalizing constant does not need to be known \citep{hastings1970}. This is useful because in many statistical models the target density is only known up to a proportional constant.
+
+Random-Walk Metropolis-Hastings generates a proposed move from the current state by adding random noise. If the current state is $x_t$, then a proposal is generated as
+\[
+x' = x_t + \epsilon, 
+\qquad 
+\epsilon \sim N(0, \sigma^2).
+\]
+When the proposal distribution is symmetric, the proposed value is accepted with probability
+\[
+\alpha(x_t, x') 
+=
+\min \left(1, \frac{\pi(x')}{\pi(x_t)} \right).
+\]
+If the proposal is accepted, the next state becomes $x'$. Otherwise, the chain stays at $x_t$. 
+
+The proposal standard deviation is very important. If it is too small, the chain may accept many moves, but the moves are local. If it is too large, the chain may propose more global moves, but many of them can be rejected. Therefore, proposal tuning affects both convergence and sampling efficiency. 
+
+\subsection{Gibbs Sampling}
+
+Gibbs sampling updates one coordinate at a time using conditional distributions. For a two-dimensional target distribution $\pi(x,y)$, Gibbs sampling alternates between
+\[
+x_{t+1} \sim \pi(x \mid y_t)
+\]
+and
+\[
+y_{t+1} \sim \pi(y \mid x_{t+1}).
+\]
+Gibbs sampling can work well when the conditional distributions are easy to sample. This idea is related to data augmentation methods, which introduce auxiliary variables so that difficult target distributions become easier to sample from through conditional distributions \citep{roy2024}. In this project, Gibbs sampling is natural for the correlated bivariate normal distribution because the conditional distributions are normal.
+
+\section{Literature Review}
+Metropolis-Hastings algorithm is provided by Hastings \citet{hastings1970}, this paper generalizes the sampling method introduced by Metropolis et al. and explains how Markov chains can be used to sample from complicated probability distributions. A key advantage of this method is that the algorithm only requires ratios of the target density, such as $p(x')/p(x)$, so the normalizing constant of the target distribution does not need to be known. 
+
+While, Jones and Qin's work \citet{jones2022} discussed how MCMC should be used and evaluated in practice. They emphasize that MCMC output should be representative of the target distribution and that the Monte Carlo error should be small enough. They also point out that convergence diagnostics should be used carefully because they cannot prove convergence, they can only help identify possible problems. 
+
+Flegal's paper \citet{flegal2008} discussed why MCMC samples are dependent and why this dependence matters for Monte Carlo estimation. In a simple simulation project, these diagnostics are useful because they help connect the visual behavior of the Markov chain with numerical measures of sampling efficiency. 
+
+\citet{liu1999} study parameter expansion for data augmentation, which is related to the idea that reparameterization and auxiliary-variable structure can affect the efficiency of MCMC algorithms. Additional, \citet{acosta2015} studies MCMC methods for linear mixed models and generalized linear mixed models. One important part of the dissertation is the linchpin variable sampler. The main idea is to identify a key variable, that we make conditional on this variable, the remaining part of the model is easier to sample from. The dissertation also compares MCMC algorithms using trace plots, density estimates, effective sample size, and computational time. It shows that MCMC efficiency can depend strongly on both the sampler and the structure of the target distribution. 
+
+\section{Methodology}
+
+In this project, I compare two MCMC methods, Random-Walk Metropolis-Hastings and Gibbs sampling, and test on two target distributions, a correlated bivariate normal distribution and a bimodal distribution.
+
+The diagnostics used in this project are trace plots, sample trajectory plots, autocorrelation, effective sample size, accept rate, and Monte Carlo estimation error.
+
+\subsection{Autocorrelation}
+
+Autocorrelation measures the dependence between samples separated by a lag. For a chain $X_1,\ldots,X_n$, the lag-$k$ autocorrelation can be estimated by
+\[
+\hat{\rho}_k
+=
+\frac{
+\sum_{t=1}^{n-k} (X_t-\bar{X})(X_{t+k}-\bar{X})
+}{
+\sum_{t=1}^{n} (X_t-\bar{X})^2
+}.
+\]
+A slowly decreasing autocorrelation suggests slow mixing. In this project, I compute autocorrelation for the $x$-coordinate of the simulated samples.
+
+\subsection{Effective Sample Size}
+
+Effective sample size adjusts the raw number of samples by accounting for autocorrelation. A simple approximation used in this project is
+\[
+ESS
+=
+\frac{n}{1 + 2\sum_{k=1}^{K}\hat{\rho}_k},
+\]
+where $n$ is the number of samples and $\hat{\rho}_k$ is the estimated autocorrelation at lag $k$. A larger effective sample size means that the chain provides more useful information. In this project, I use this simple ESS approximation based on positive autocorrelations. 
+
+\subsection{Monte Carlo Estimation Error}
+
+For a target distribution with true mean $\mu$, the Monte Carlo estimation error is
+\[
+\hat{\mu} - \mu,
+\]
+where $\hat{\mu}$ is the sample mean from the MCMC output. This diagnostic measures whether the generated samples provide an accurate estimate of the target mean. In this project, the true means of two target distribution are known, so this diagnostic is easy to compute.
+
+\section{Experiments}
+\subsection{Experiment 1: Correlated Bivariate Normal Distribution}
+
+The first target distribution is a two-dimensional normal distribution with strong correlation. This target distribution is simple enough to analyze, but the correlation structure can still make random-walk sampling inefficient. 
+
+The target distribution is
+\[
+\pi(x,y)
+=
+N\left(
+\begin{bmatrix}
+0 \\
+0
+\end{bmatrix},
+\begin{bmatrix}
+1 & \rho \\
+\rho & 1
+\end{bmatrix}
+\right),
+\]
+where $\rho = 0.9$.
+
+For this target distribution, I apply both Random-Walk Metropolis-Hastings and Gibbs sampling. For Gibbs sampling, the conditional distributions are
+\[
+X \mid Y=y \sim N(\rho y, 1-\rho^2)
+\]
+and
+\[
+Y \mid X=x \sim N(\rho x, 1-\rho^2).
+\]
+
+I use 10,000 iterations for each sampler, with the same starting point $(3,-3)$. For Random-Walk Metropolis-Hastings, I use proposal standard deviation $0.5$.
+
+\subsection{Results}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/gaussian_trace.png}
+    \caption{Trace plot}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/gaussian_acf.png}
+    \caption{Autocorrelation}
+\end{subfigure}
+\vspace{4pt}
+\begin{subfigure}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/mh_gaussian_trajectory.png}
+    \caption{Random-Walk MH trajectory}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/gibbs_gaussian_trajectory.png}
+    \caption{Gibbs trajectory}
+\end{subfigure}
+\caption{Simulation diagnostics for the correlated bivariate normal target.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Method & Accept Rate & ESS for $x$ & Monte Carlo Error for Mean \\
+\midrule
+Random-Walk MH & 0.5440 & 194.56 & $(-0.0937,-0.0956)$ \\
+Gibbs Sampling & N/A & 1094.37 & $(-0.0130,-0.0090)$ \\
+\bottomrule
+\end{tabular}
+\caption{Numerical diagnostics for the correlated Gaussian target.}
+\end{table}
+
+For the correlated bivariate normal target, both Random-Walk Metropolis-Hastings and Gibbs sampling reach the main region of the target distribution. The trace plot shows that both chains fluctuate around the center of the target distribution. The trajectory plots also show that both methods explore the elongated elliptical region, which is caused by the strong positive correlation between the two coordinates.
+
+However, the two methods have different sampling efficiency. Random-Walk Metropolis-Hastings has an accept rate of 0.5440, which is not too low. But its effective sample size for the $x$-coordinate is only 194.56. This means that even though many proposals are accepted, the samples are still highly dependent. This is also shown in the autocorrelation plot, where the autocorrelation of Random-Walk MH(blue line) decreases slowly.
+
+In contrast, Gibbs sampling has a much larger effective sample size of 1094.37. Its Monte Carlo error is smaller as well. The Random-Walk MH Monte Carlo error is $(-0.0937,-0.0956)$, while the Gibbs sampling Monte Carlo error is $(-0.0130,-0.0090)$. Since the true mean is $(0,0)$, Gibbs sampling has a more accurate estimate in this simulation.
+
+This result is reasonable because the conditional distributions are available in closed form. Gibbs sampling directly uses the conditional normal structure, while Random-Walk MH only uses local symmetric proposals and does not directly adapt to the elongated shape of the target distribution.
+
+\subsection{Experiment 2: Multimodal Distribution}
+
+The second target distribution is a mixture of two bivariate normal distributions. This example is more difficult because the target distribution has two separated modes. A local MCMC method may explore one mode for a long time before moving to the other mode.
+
+The target density is
+\[
+\pi(x)
+=
+0.5N(x;\mu_1,\Sigma)
++
+0.5N(x;\mu_2,\Sigma),
+\]
+where
+\[
+\mu_1 =
+\begin{bmatrix}
+-3 \\
+-3
+\end{bmatrix},
+\qquad
+\mu_2 =
+\begin{bmatrix}
+3 \\
+3
+\end{bmatrix},
+\qquad
+\Sigma =
+\begin{bmatrix}
+1 & 0 \\
+0 & 1
+\end{bmatrix}.
+\]
+
+For this experiment, I compare three different level of proposal standard deviations: 1.0, 2.5, and 5.0. The purpose is to see how proposal scale affects movement between the two modes.
+
+I use 10,000 iterations for each proposal standard deviation, with starting point $(-3,-3)$.
+
+\subsection{Results}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/mixture_trace.png}
+    \caption{Trace plot}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/mixture_acf.png}
+    \caption{Autocorrelation}
+\end{subfigure}
+\caption{Trace and autocorrelation diagnostics for the bimodal target.}
+\end{figure}
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/mixture_trajectory_small.png}
+    \caption{SD = 1.0}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/mixture_trajectory_middle.png}
+    \caption{SD = 2.5}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/mixture_trajectory_large.png}
+    \caption{SD = 5.0}
+\end{subfigure}
+\caption{Sample trajectories for the bimodal target under different proposal standard deviations.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Proposal SD & Accept Rate & ESS for $x$ & Monte Carlo Error for Mean \\
+\midrule
+1.0 & 0.5488 & 57.23 & $(-0.7322, -0.6276)$ \\
+2.5 & 0.2224 & 76.60 & $(-0.4471, -0.4905)$ \\
+5.0 & 0.0823 & 155.42 & $(-0.0373, -0.1125)$ \\
+\bottomrule
+\end{tabular}
+\caption{Numerical diagnostics for the bimodal target.}
+\end{table}
+
+For the bimodal target, the results show how the proposal standard deviation affects global exploration. The target distribution has two separated modes, one around $(-3,-3)$ and the other around $(3,3)$. Therefore, a local random-walk proposal may stay in one mode for many iterations before moving to the other mode. 
+
+When the proposal standard deviation is 1.0, the chain can move between the two modes, but the trace plot shows that it still tends to stay in one mode for long periods. The autocorrelation plot also shows slow decay, which suggests strong dependence between consecutive samples. 
+
+When the proposal standard deviation increased to 2.5, the chain moves between the two modes more clearly. The sample trajectory covers both clusters of the target distribution, and the autocorrelation decreases faster than that with proposal standard deviation 1.0. This suggests better global exploration. 
+
+When the proposal standard deviation is 5.0, the chain makes more aggressive moves. In this simulation, this helps the chain switch between the two modes more frequently, and the autocorrelation decreases the fastest among the three proposal settings. However, a larger proposal standard deviation can also lead to more rejected proposals because many proposed points may fall in low-density regions. Therefore, proposal standard deviation 5.0 should not be considered the best choice, even though it performs well in this simulation. 
+
+\section{Discussion}
+
+These two experiments show two different types of difficulty. The first one comes from strong correlation, and the second one comes from bimodality.
+
+In Experiment 1, the target distribution is strongly correlated. Both Random-Walk Metropolis-Hastings and Gibbs sampling reach the main region of the target distribution. However, their sampling efficiency is different. Random-Walk Metropolis-Hastings has a reasonable accept rate, but its effective sample size is much smaller than that of Gibbs sampling. The autocorrelation plot also shows that Random-Walk MH samples remain dependent for many lags. This indicates that accepted moves do not always mean efficient exploration. Gibbs sampling performs better in this example because the conditional distributions are available and directly match the structure of the correlated Gaussian target.
+
+In Experiment 2, the target distribution is bimodal, and the main difficulty is movement between separated modes. The results show that proposal tuning has a strong effect on the behavior of Random-Walk Metropolis-Hastings. Proposal standard deviation 1.0 gives the highest accept rate, but it also gives the lowest effective sample size and the largest Monte Carlo error. Proposal standard deviation 5.0 gives the lowest accept rate, but it gives the highest effective sample size and the smallest Monte Carlo error. This result shows that for a bimodal distribution, local acceptance is not enough. The chain must also move globally between the regions of the target distribution.
+
+These findings are consistent with the practical concerns discussed in MCMC output analysis. Since MCMC samples are dependent, the raw number of generated samples does not directly represent the amount of useful information \citep{flegal2008, jones2022}. In this project, the trace plots and trajectory plots help visualize the movement of the chain, while autocorrelation, effective sample size, and Monte Carlo error provide numerical evidence about sampling efficiency. The results suggest that several diagnostics should be used together, because each diagnostic only captures part of the behavior of the sampler. 
+
+\section{Limitations}
+
+There are some limitations in the current project. First, the experiments use low-dimensional simulated target distributions, so the results may not fully represent the difficulty of real high-dimensional Bayesian models. Second, I only compare Random-Walk Metropolis-Hastings and Gibbs sampling, while there are many other methods like slice sampling, rejection sampling, and Hamiltonian MC. Another limitation is that the effective sample size used here is a simple approximation based on the autocorrelation of one coordinate. For more serious applied work, it may need to be more careful to estimate the Monte Carlo standard error, such as batch means or other methods discussed in practical MCMC output analysis \citep{jones2022}. However, for the goal of this simulation project, these diagnostics are enough to show the difference on behavior of the samplers. 
+
+\section{Conclusion}
+
+The main lesson from this project is the MCMC output should be evaluated using several diagnostics together. Trace plots and trajectory plots show how the chain moves visually. Autocorrelation and effective sample size show how dependent the samples are, while Monte Carlo error shows whether the generated samples estimate the true target mean well. Using only one diagnostic may give an incomplete conclusion. 
+
+Future work could extend this project in several directions. One direction is to test higher-dimensional target distributions. Another direction is to compare Random-Walk Metropolis-Hastings with more advanced methods such as Hamiltonian Monte Carlo. It would also be useful to study how burn-in, starting points, and longer simulation lengths affect the results. These extensions could make the analysis more complete and closer to real applied MCMC problems.
+
+\section*{AI Use Statement}
+
+I used ChatGPT during this project, it was used to help organize the report structure on overleaf latex template, clarify explanations of MCMC concepts, and provide debugging suggestions for Python code. However, AI was not used as a substitute for any my own analysis or understandings. 
+
+\bibliography{references}
+
+\end{document}

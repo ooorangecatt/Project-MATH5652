@@ -1,0 +1,6 @@
+experiment,output_file
+Experiment 1,experiment1_correlated_gaussian.csv
+Experiment 2,experiment2_bimodal_mixture_full.csv
+Experiment 2 failure rates,experiment2_failure_rates.csv
+Experiment 3,experiment3_student_t.csv
+Experiment 4,experiment4_funnel.csv
